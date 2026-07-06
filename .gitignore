@@ -9,3 +9,14 @@ analysis/*png
 analysis/*html
 analysis/*_cache
 analysis/site_libs
+
+## Credentials — never commit
+.Renviron
+
+## Generated upload files
+output/*.csv
+output/*.xlsx
+
+## Office temp/lock files
+~$*
+.~lock.*

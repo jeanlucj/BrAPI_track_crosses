@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------------------
+# Parameters for one crossing cycle.
+# Copy/edit this file for each new year of crossing. Every value here is loaded
+# into the `settings` list by load_settings() (code/settings.R) and used by the
+# pipeline stages. See README.md / EVALUATION.md for details.
+#
+# Note: run/evaluate mode and the sandbox-vs-production target are NOT set here —
+# they are session choices passed to load_settings(mode=, target=).
+# ---------------------------------------------------------------------------
+
+# --- Names of the two T3 experiments this cycle creates -------------------
+# Crossing block = the greenhouse planting of the parents (a "study" in BrAPI,
+# trial_type "crossing_block_trial"). Convention: ARSNY_{YEAR}_{winter|spring}_crossing_block
+trial_name: ARSNY_2027_winter_crossing_block
+
+# Crossing experiment = the log of crosses made (a "crossingproject" in BrAPI).
+# Convention: ARSNY_{WOat|SOat}_{YEAR}_crosses
+crossing_experiment_name: ARSNY_WOat_2027_crosses
+
+# --- Nomenclature drivers -------------------------------------------------
+# season: "W" for winter oats, "S" for spring oats. Used in cross ids
+#   ARSNY{YY}{season}{CCC}, e.g. ARSNY27W087.
+season: W
+# year_code: two-digit year the cross is harvested/processed (fall YY -> YY+1).
+year_code: "27"
+
+# --- Shared metadata written into every row / record ----------------------
+breeding_program: Intercropping Cooperative
+location: ITHNY               # T3 location abbreviation (Ithaca, NY)
+year: 2027                    # trial/experiment year
+description: Winter oat crossing block. Practice upload file
+# planting_date MUST stay YYYY-MM-DD. Quoted so YAML keeps it a string.
+planting_date: "2026-06-29"
+# Seeds planted per pot in the crossing block (2 hedges against poor germination).
+num_seed_per_plot: 2
+# Fixed for a crossing block; rarely changed.
+design_type: CRD
+trial_type: crossing_block_trial
+trial_stock_type: accession
