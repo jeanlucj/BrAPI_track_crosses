@@ -63,6 +63,9 @@ Returns the 15-column crossing-block tibble (`CROSSING_BLOCK_COLS`). Check
 `block$plot_name` — it should read
 `{trial_name}_{accession w/o spaces}_PLOT_{n}` — and that `trial_type` is
 `crossing_block_trial`. This is exactly the "Upload Existing Trial" spreadsheet.
+*Assumption:* **one plot per seedlot** — if the same accession appears with
+several seedlots (several rows in `seedlots`), it gets one plot per seedlot, each
+with a distinct plot_number/plot_name; plots are numbered after the seedlot join.
 
 ```r
 path <- write_crossing_block(block, s)       # -> output/{trial_name}_crossing_block.csv

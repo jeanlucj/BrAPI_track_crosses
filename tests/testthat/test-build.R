@@ -28,6 +28,33 @@ test_that("crossing block has the template columns in order", {
   expect_equal(cb$plot_number, 1:5)
 })
 
+test_that("an accession with several seedlots gets one plot per seedlot", {
+  # NC20-4526 has two seedlots; every other accession has one.
+  acc <- tibble(accession_name = c("Gerard 227", "NC20-4526", "NC20-4551"))
+  sl <- tibble(
+    accession_name = c("Gerard 227", "NC20-4526", "NC20-4526", "NC20-4551"),
+    seedlot_name   = c("g-1", "c-529", "c-530", "s-1")
+  )
+  cb <- build_crossing_block(acc, sl, params)
+  expect_equal(nrow(cb), 4)                       # one plot per seedlot, not 3 or 6
+  expect_equal(cb$plot_number, 1:4)
+  expect_equal(length(unique(cb$plot_name)), 4)   # no duplicated plot names
+  two <- cb |> filter(accession_name == "NC20-4526")
+  expect_equal(nrow(two), 2)
+  expect_setequal(two$seedlot_name, c("c-529", "c-530"))
+})
+
+test_that("duplicate accession rows in the accession list do not multiply plots", {
+  # The seedlot table is the source of plots; a repeated accession row must not
+  # cause a many-to-many blow-up.
+  acc <- tibble(accession_name = c("A", "A", "B"))
+  sl  <- tibble(accession_name = c("A", "A", "B"),
+                seedlot_name   = c("A-1", "A-2", "B-1"))
+  cb <- build_crossing_block(acc, sl, params)
+  expect_equal(nrow(cb), 3)
+  expect_equal(length(unique(cb$plot_name)), 3)
+})
+
 # A crossing-block map, used to resolve parent plot_names -> accessions.
 cb <- build_crossing_block(accessions, seedlots, params)
 

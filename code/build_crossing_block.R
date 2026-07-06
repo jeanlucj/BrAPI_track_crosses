@@ -15,16 +15,21 @@ CROSSING_BLOCK_COLS <- c(
   "seedlot_name", "num_seed_per_plot"
 )
 
-# Build the crossing-block tibble.
-#   accessions : tibble with column `accession_name` (row order = plot order)
-#   seedlots   : tibble with columns `accession_name`, `seedlot_name`
+# Build the crossing-block tibble. There is ONE PLOT PER SEEDLOT: an accession
+# represented by several seedlots gets one plot for each (each a distinct
+# plot_name), so plot numbers are assigned after the seedlot join.
+#   accessions : tibble with column `accession_name` (defines which accessions
+#                and their order; duplicates are collapsed)
+#   seedlots   : tibble with columns `accession_name`, `seedlot_name`, one row
+#                per seedlot (may have several rows for the same accession)
 #   params     : named list from config/params.yml
 build_crossing_block <- function(accessions, seedlots, params) {
   accessions |>
+    distinct(accession_name) |>
+    left_join(seedlots |> select(accession_name, seedlot_name),
+              by = "accession_name", relationship = "one-to-many") |>
     mutate(plot_number = row_number(),
            block_number = 1L) |>
-    left_join(seedlots |> select(accession_name, seedlot_name),
-              by = "accession_name") |>
     transmute(
       trial_name       = params$trial_name,
       breeding_program = params$breeding_program,
