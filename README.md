@@ -8,19 +8,22 @@ spreadsheet uploads described in
 You drive it **from the RStudio console** as named stage functions. Two
 orchestrators cover the whole cycle:
 
-1. **`run_crossing_block(settings)`** — from a list of parent accessions, look up
-   their seedlots, build the crossing-block trial file, and upload it.
+1. **`run_crossing_block(settings)`** — from a list of parent accessions and
+   their seedlots, build the crossing-block trial file.
 2. **`run_crosses(settings)`** — from a list of crosses (with seed counts), build
-   and upload the crosses, seed counts, F1 progenies, and F2 derived accessions.
+   the crosses, seed counts, F1 progenies, and F2 derived-accessions files.
 
 …or you call the individual stages one at a time so every intermediate lands in
 the Global Environment for inspection (that is the point of **evaluate mode** —
 see `EVALUATION.md`).
 
-Every stage **always writes the upload files to `output/`** (a guaranteed
-artifact you can upload through the T3 GUI as a fallback), and by default pushes
-to the **sandbox** `oat-sandbox.triticeaetoolbox.org`. Production
-(`oat.triticeaetoolbox.org`) is only touched when you set `target = "production"`.
+**By default these scripts only build the upload files in `output/`; they do not
+touch T3.** You then upload the files through the T3 web interface — the
+step-by-step instructions are in [Uploading to T3](#uploading-to-t3-manual-via-the-gui)
+below, so you don't need to open the SOP. Direct BrAPI upload is available but
+opt-in (`upload = TRUE`) and still experimental — Breedbase's write endpoints
+don't always behave like the GUI uploads. When enabled it targets the **sandbox**
+`oat-sandbox.triticeaetoolbox.org` unless you set `target = "production"`.
 
 See **`DESIGN.md`** for the architecture and **`EVALUATION.md`** for a
 step-by-step, function-by-function walkthrough.
@@ -57,25 +60,48 @@ cp data/accession_list_template.csv data/accession_list.csv
 cp data/cross_list_template.csv     data/cross_list.csv
 ```
 
-- **`data/accession_list.csv`** — one row per parent accession, in the order you
-  want them planted in the crossing block.
-  - `accession_name` (required) — must match the accession name in T3.
-  - `seedlot_name` (optional) — leave blank to let the script pick the most
-    recent seedlot; fill in to override.
-- **`data/cross_list.csv`** — one row per cross.
-  - `cross_unique_id` (optional) — leave the whole column blank to auto-generate
-    `ARSNY{YY}{W|S}{CCC}` ids; or fill in every row yourself (no mixing).
-  - `female_parent`, `male_parent` (required) — the **plot_name** of each parent
-    from the crossing-block file produced by `run_crossing_block()` (see
-    `output/`).
-  - `cross_type` (required) — e.g. `biparental`.
-  - `number_of_seeds` (required) — seeds obtained from the cross; one F1 progeny
-    is created per seed.
-  - `num_F2_per_seed` (optional) — how many F2 derived accessions to mint per
-    seed. **Omit this whole column** to skip the F2 derived-accessions step
-    entirely (no `F1_to_Accessions.xlsx` file, no F2 upload); crosses and F1
-    progenies still run. Leaving it out is fine when F2 counts aren't decided
-    yet — add it and re-run later.
+### `data/accession_list.csv`
+
+One row per parent accession + seedlot, in the order you want them planted:
+
+```csv
+accession_name,seedlot_name,number_of_plots
+Gerard 227,,1
+NC20-4452,,2
+NC20-4526,,1
+```
+
+- `accession_name` (required) — must match the accession name in T3.
+- `seedlot_name` (optional) — leave blank to let the script pick the most recent
+  seedlot; fill in to override. List the **same accession on several rows** with
+  different seedlots to plant one plot per seedlot.
+- `number_of_plots` (optional, default 1) — how many plots to make for that
+  accession/seedlot row. `NC20-4452` above becomes two plots. Omit the column
+  entirely and every row gets one plot.
+
+### `data/cross_list.csv`
+
+One row per cross:
+
+```csv
+cross_unique_id,female_parent,male_parent,cross_type,number_of_seeds,num_F2_per_seed
+,ARSNY_2027_winter_crossing_block_Gerard227_PLOT_1,ARSNY_2027_winter_crossing_block_NC20-4452_PLOT_2,biparental,3,5
+,ARSNY_2027_winter_crossing_block_NC20-4452_PLOT_3,ARSNY_2027_winter_crossing_block_NC20-4526_PLOT_4,biparental,5,5
+```
+
+- `cross_unique_id` (optional) — leave the whole column blank to auto-generate
+  `ARSNY{YY}{W|S}{CCC}` ids; or fill in every row yourself (no mixing).
+- `female_parent`, `male_parent` (required) — the **plot_name** of each parent,
+  copied from the crossing-block file produced by `run_crossing_block()` (see
+  `output/`).
+- `cross_type` (required) — e.g. `biparental`.
+- `number_of_seeds` (required) — seeds obtained from the cross; one F1 progeny is
+  created per seed.
+- `num_F2_per_seed` (optional) — how many F2 derived accessions to mint per seed.
+  **Omit this whole column** to skip the F2 derived-accessions step entirely (no
+  `F1_to_Accessions.xlsx` file, no F2 upload); crosses and F1 progenies still
+  run. Leaving it out is fine when F2 counts aren't decided yet — add it and
+  re-run later.
 
 Edit **`config/params.yml`** once per crossing cycle: the two experiment names,
 `season` (`W`/`S`), `year_code`, year, planting date, description, and the
@@ -83,28 +109,31 @@ program/location constants. Every field is documented inline in that file.
 
 ## Running (from the RStudio console)
 
-Source the bootstrap once, then run the two orchestrators in order. Start on the
-sandbox.
+Source the bootstrap once, then run the two orchestrators in order. By default
+they only build the files in `output/` (no network):
 
 ```r
 source(here::here("code", "settings.R"))
 s <- load_settings("run")                 # or "evaluate" to step through
 
-run_crossing_block(s)                      # seedlot lookup + build + upload
-run_crosses(s)                             # crosses, seeds, F1, F2
+run_crossing_block(s)                      # builds output/{trial_name}_upload.xlsx
+run_crosses(s)                             # builds the crosses/F1/F2 files
 ```
 
-Each orchestrator returns a list of every intermediate, so capture it if you
-want to inspect afterwards: `r1 <- run_crossing_block(s)` then
-`r1$crossing_block`, `r1$seedlots`, `r1$upload`, etc.
+Then upload the files by hand — see [Uploading to T3](#uploading-to-t3-manual-via-the-gui).
+
+Each orchestrator returns a list of every intermediate, so capture it to inspect
+afterwards: `r1 <- run_crossing_block(s)` then `r1$crossing_block`,
+`r1$seedlots`, etc.
 
 Common variations:
 
-- **Build files without uploading** (dry run / pure-GUI route) — pass
-  `upload = FALSE`: `run_crossing_block(s, upload = FALSE)`. No network calls; the
-  `output/` files are still written.
+- **Upload over BrAPI instead of by hand** (experimental) — pass `upload = TRUE`:
+  `run_crossing_block(s, upload = TRUE)`. This looks up seedlots and POSTs to T3;
+  the `output/` files are still written as a fallback.
 - **Target production** — set it when loading settings:
-  `s <- load_settings("run", target = "production")` (defaults to `sandbox`).
+  `s <- load_settings("run", target = "production")` (defaults to `sandbox`; only
+  relevant with `upload = TRUE`).
 - **Evaluate vs. run mode** — `load_settings("evaluate")` steps you into each
   stage with the debugger and prints a `peek()` summary after each; `"run"` goes
   straight through, silently. Flip mid-session with `set_mode("run")` /
@@ -121,15 +150,72 @@ Written to `output/` (gitignored), named from `config/params.yml`:
 
 | File | Corresponds to (SOP / template tab) |
 |---|---|
-| `{trial_name}_crossing_block.csv` | Crossing_block_experiment template |
-| `{crossing_experiment}_new_crosses.csv` | Upload_new_crosses |
-| `{crossing_experiment}_field_crossing_data.xlsx` | Upload_field_crossing_data |
-| `{crossing_experiment}_progenies.csv` | Upload_progenies |
-| `{crossing_experiment}_F1_to_Accessions.xlsx` | F1_to_F2_accessions (only when `num_F2_per_seed` is present) |
+| `{trial_name}_upload.xlsx` | Crossing_block_experiment template |
+| `{log_of_crosses_made_name}_new_crosses.csv` | Upload_new_crosses |
+| `{log_of_crosses_made_name}_field_crossing_data.xlsx` | Upload_field_crossing_data |
+| `{log_of_crosses_made_name}_progenies.xlsx` | Upload_progenies |
+| `{log_of_crosses_made_name}_F1_to_Accessions.xlsx` | F1_to_F2_accessions (only when `num_F2_per_seed` is present) |
 
-If a BrAPI upload step reports it did not succeed, the corresponding file above
-is your fallback: upload it through the matching T3 GUI dialog (see `DESIGN.md`
-for the dialog-to-file mapping).
+All files are `.xlsx` except the new-crosses file (`.csv`), because their T3
+upload dialogs require xls/xlsx. In the crossing-block file, `planting_date` is
+written as a text cell so Excel keeps it as `YYYY-MM-DD` (no `6/29/26` mutation).
+
+## Uploading to T3 (manual, via the GUI)
+
+After building the files, upload them through the T3 web interface in this order.
+These steps mirror `docs/SOP – Accessions to Plants to Accessions.pdf`; the
+`{...}` names come from `config/params.yml`. URLs below use production
+(`oat.triticeaetoolbox.org`); swap in `oat-sandbox.triticeaetoolbox.org` to
+practice first.
+
+**1. Upload the crossing-block experiment.** Go to **Manage > Field Trials >
+Upload Existing Trial** and upload `output/{trial_name}_upload.xlsx`. This creates
+the greenhouse planting of the parents, with one plot per seedlot row.
+
+**2. Create the crossing experiment (the log of crosses).** Go to
+`https://oat.triticeaetoolbox.org/breeders/crosses/` (or **Manage > Breeding
+program**) and click **[Add Crossing Experiment]**. Set the metadata:
+
+- Name: `{log_of_crosses_made_name}` (e.g. `ARSNY_WOat_2027_crosses` for winter,
+  `ARSNY_SOat_2027_crosses` for spring).
+- Breeding program: **Intercropping Cooperative**
+- Location: **Ithaca, NY**
+- Year: **2027**
+- Description: e.g. *Winter oat crossing efforts, planted fall 2026*
+
+**3. Open the crossing experiment.** Refresh the page and, under the
+Intercropping Cooperative program, double-click **[{log_of_crosses_made_name}]**
+to open its detail page.
+
+**4. Add the crosses.** Under the *Crossing Experiment Details* tab, click on the
+`Upload New Crosses` button and upload
+`output/{log_of_crosses_made_name}_new_crosses.csv` (columns `cross_unique_id`,
+`cross_combination`, `cross_type`, `female_parent`, `male_parent`). The
+`female_parent`/`male_parent` values are plot_names from the crossing block
+created in step 1.
+
+**5. Add the seed counts.** Under the *Field Crossing Data* tab, click on the
+`Upload Field Crossing` button and upload
+`output/{log_of_crosses_made_name}_field_crossing_data.xlsx` (columns
+`cross_unique_id`, `Number of Seeds`). This file must be xls/xlsx — it already
+is, and the seed-count header is written exactly as `Number of Seeds` (with
+spaces) as this dialog requires.
+
+**6. Upload the F1 progeny accessions.** Under the **Progenies and Family Names**
+tab, choose **Upload progeny names that are NOT in database**, and upload
+`output/{log_of_crosses_made_name}_progenies.xlsx` (columns `cross_unique_id`,
+`progeny_name`) — one progeny per seed.
+
+**7. (Later) Upload the F2 derived accessions.** When you have F2 seed, go to
+**Manage > Accessions** (`https://oat.triticeaetoolbox.org/breeders/accessions/`)
+and click **Add Derived Accessions**, uploading
+`output/{log_of_crosses_made_name}_F1_to_Accessions.xlsx` (columns `source_name`,
+`derived_accession_name`, `description`). This file is produced only when your
+cross list included `num_F2_per_seed`.
+
+If you instead used `upload = TRUE` and a step reported "POST did not succeed",
+use the matching upload above as the fallback (`DESIGN.md` has the
+dialog-to-file mapping).
 
 ## Testing
 

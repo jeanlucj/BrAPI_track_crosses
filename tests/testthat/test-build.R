@@ -5,7 +5,7 @@ source(here::here("code", "build_cross_files.R"))
 
 params <- list(
   trial_name = "ARSNY_2027_winter_crossing_block",
-  crossing_experiment_name = "ARSNY_WOat_2027_crosses",
+  log_of_crosses_made_name = "ARSNY_WOat_2027_crosses",
   season = "W", year_code = "27",
   breeding_program = "Intercropping Cooperative", location = "ITHNY",
   year = 2027, description = "Winter oat crossing block. Practice upload file",
@@ -28,6 +28,12 @@ test_that("crossing block has the template columns in order", {
   expect_equal(cb$plot_number, 1:5)
 })
 
+test_that("planting_date is plain YYYY-MM-DD text (xlsx keeps it as text)", {
+  cb <- build_crossing_block(accessions, seedlots, params)
+  expect_equal(cb$planting_date[1], params$planting_date)
+  expect_false(any(startsWith(cb$planting_date, "'")))
+})
+
 test_that("an accession with several seedlots gets one plot per seedlot", {
   # NC20-4526 has two seedlots; every other accession has one.
   acc <- tibble(accession_name = c("Gerard 227", "NC20-4526", "NC20-4551"))
@@ -42,6 +48,27 @@ test_that("an accession with several seedlots gets one plot per seedlot", {
   two <- cb |> filter(accession_name == "NC20-4526")
   expect_equal(nrow(two), 2)
   expect_setequal(two$seedlot_name, c("c-529", "c-530"))
+})
+
+test_that("number_of_plots replicates a seedlot into that many plots", {
+  acc <- tibble(accession_name = c("A", "B", "C"))
+  sl <- tibble(accession_name = c("A", "B", "C"),
+               seedlot_name   = c("A-1", "B-1", "C-1"),
+               number_of_plots = c("1", "3", "2"))
+  cb <- build_crossing_block(acc, sl, params)
+  expect_equal(nrow(cb), 1 + 3 + 2)
+  expect_equal(as.integer(table(cb$accession_name)[c("A", "B", "C")]), c(1L, 3L, 2L))
+  expect_equal(cb$plot_number, 1:6)
+  expect_equal(length(unique(cb$plot_name)), 6)
+})
+
+test_that("missing/blank/<1 number_of_plots defaults to one plot", {
+  acc <- tibble(accession_name = c("A", "B"))
+  sl <- tibble(accession_name = c("A", "B"),
+               seedlot_name   = c("A-1", "B-1"),
+               number_of_plots = c(NA, "0"))
+  cb <- build_crossing_block(acc, sl, params)
+  expect_equal(nrow(cb), 2)
 })
 
 test_that("duplicate accession rows in the accession list do not multiply plots", {

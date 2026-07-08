@@ -71,7 +71,7 @@ value being assigned.
 | File | Location | Responsibility |
 |---|---|---|
 | `nomenclature.R` | `code/` | Pure name builders — the one place the `ARSNY…` conventions live (`make_cross_id`, `make_progeny_name`, `make_derived_name`, `make_plot_name`, `zero_pad`). |
-| `build_crossing_block.R` | `code/` | Pure: accession list + seedlot map + params → crossing-block tibble (`CROSSING_BLOCK_COLS`); `write_crossing_block()`. One plot **per seedlot** — an accession with several seedlots gets several plots, each with a distinct plot_name. |
+| `build_crossing_block.R` | `code/` | Pure: accession list + seedlot map + params → crossing-block tibble (`CROSSING_BLOCK_COLS`); `write_crossing_block()`. One plot **per seedlot**, each replicated by the row's `number_of_plots` (default 1); every plot gets a distinct plot_name. |
 | `build_cross_files.R` | `code/` | Pure: cross list + crossing-block map → the downstream tibbles; parent `plot_name`→accession resolution; `write_cross_files()`. The F2 `derived` tibble/file is produced only when the cross list has a `num_F2_per_seed` column. |
 | `seedlot_lookup.R` | `code/` | `seedlots_for_accessions()` — Search Wizard + `/seedlots` records + "most recent" heuristic; flags none/multiple. |
 | `t3_connect.R` | `code/` | `connect_t3()` — picks the `T3/Oat Sandbox` or `T3/Oat` BrAPI connection and authenticates (`.Renviron` token / user+pass, else interactive). |

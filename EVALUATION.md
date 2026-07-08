@@ -40,21 +40,29 @@ carry.
 ```r
 accessions <- read_accession_list(s)
 ```
-Returns a tibble, one row per parent accession, with `accession_name` and
-`seedlot_name` (added as `NA` if you didn't supply it).
+Returns a tibble, one row per parent accession + seedlot, with `accession_name`,
+`seedlot_name` (added as `NA` if you didn't supply it), and `number_of_plots`
+(added as `"1"` if absent).
 *Assumption:* row order here becomes plot order in the block.
 
+The default flow takes the seedlots straight from your input:
+
 ```r
-conn <- connect_t3(s$target)                 # first network call; sandbox
+seedlots <- accessions |> dplyr::select(accession_name, seedlot_name, number_of_plots)
+```
+
+Only if you plan to `upload = TRUE` and want T3 to pick seedlots for you do you
+look them up over BrAPI instead:
+
+```r
+conn <- connect_t3(s$target)                 # login; sandbox
 seedlots <- resolve_seedlots(conn, accessions, s)
 ```
-Returns a tibble keyed by `accession_name` with the chosen `seedlot_name`,
+That returns a tibble keyed by `accession_name` with the chosen `seedlot_name`,
 `seedLotDbId`, and a `status` column (`ok` / `multiple` / `none`).
 *Assumptions:* one seedlot per accession, chosen by recency (`createdDate`, else a
 year embedded in the seedlot name); a `seedlot_name` you typed in the input always
 overrides the lookup. Watch for a warning listing accessions with **no** seedlot.
-*(Skip this and `conn` if evaluating offline; instead do
-`seedlots <- accessions |> dplyr::select(accession_name, seedlot_name)`.)*
 
 ```r
 block <- build_crossing_block(dplyr::select(accessions, accession_name), seedlots, s)
@@ -63,27 +71,35 @@ Returns the 15-column crossing-block tibble (`CROSSING_BLOCK_COLS`). Check
 `block$plot_name` — it should read
 `{trial_name}_{accession w/o spaces}_PLOT_{n}` — and that `trial_type` is
 `crossing_block_trial`. This is exactly the "Upload Existing Trial" spreadsheet.
-*Assumption:* **one plot per seedlot** — if the same accession appears with
-several seedlots (several rows in `seedlots`), it gets one plot per seedlot, each
-with a distinct plot_number/plot_name; plots are numbered after the seedlot join.
+*Assumptions:* **one plot per seedlot**, replicated by `number_of_plots` — an
+accession listed with several seedlots (several rows) gets one plot per seedlot,
+and each row's `number_of_plots` (default 1) multiplies that. Every plot gets a
+distinct plot_number/plot_name; plots are numbered after the seedlot join.
 
 ```r
-path <- write_crossing_block(block, s)       # -> output/{trial_name}_crossing_block.csv
-study_res <- upload_crossing_block(conn, block, s)   # network; sandbox
+path <- write_crossing_block(block, s)       # -> output/{trial_name}_upload.xlsx
+```
+
+That is the whole default flow: build and write the file, then upload it by hand
+(README > "Uploading to T3"). To POST it over BrAPI instead:
+
+```r
+conn <- connect_t3(s$target)                          # login; sandbox
+study_res <- upload_crossing_block(conn, block, s)    # experimental
 ```
 `upload_crossing_block()` returns a list: the resolved DbIds, and the `study` and
 `observationunits` POST results (each `list(ok, error, response)`). If `ok` is
-`FALSE`, the CSV is your GUI fallback.
+`FALSE`, the written `_upload.xlsx` is your GUI fallback.
 
-Or do all of the above at once: `r1 <- run_crossing_block(s)` (add
-`upload = FALSE` to stop after writing the file). `r1` holds `accessions`,
-`seedlots`, `crossing_block`, `path`, `upload`.
+Or do all of the above at once: `r1 <- run_crossing_block(s)` builds the file
+only; add `upload = TRUE` to also POST. `r1` holds `accessions`, `seedlots`,
+`crossing_block`, `path`, `upload`.
 
 ## 2. Crosses, stage by stage
 
 ```r
 cross_list     <- read_cross_list(s)
-crossing_block <- read_crossing_block_file(s)   # reads the CSV from stage 1
+crossing_block <- read_crossing_block_file(s)   # reads the .xlsx from stage 1
 artifacts      <- build_cross_files(cross_list, crossing_block, s)
 ```
 `artifacts` is a list of tibbles: `new_crosses`, `field_crossing_data`,
@@ -99,7 +115,14 @@ verify against the SOP / template tabs:
 
 ```r
 paths <- write_cross_files(artifacts, s)     # 3 or 4 files in output/
-upload_res <- upload_crosses(conn, artifacts, s)   # network; sandbox
+```
+Writes `new_crosses` (`.csv`), plus `field_crossing_data`, `progenies`, and
+`derived` (`.xlsx`, since their T3 upload dialogs require xls/xlsx). Then upload
+by hand (README > "Uploading to T3"). To POST over BrAPI instead:
+
+```r
+conn <- connect_t3(s$target)                       # login; sandbox
+upload_res <- upload_crosses(conn, artifacts, s)   # experimental
 ```
 `upload_crosses()` returns `list(crossing_project, crosses, f1, f2)` of POST
 results (`f2` is `NULL` when there's no derived artifact).
@@ -107,7 +130,8 @@ results (`f2` is `NULL` when there's no derived artifact).
 (`source/source`). These are the least-certain BrAPI mappings — verify them on the
 sandbox.
 
-Or all at once: `r2 <- run_crosses(s)` (or `upload = FALSE`).
+Or all at once: `r2 <- run_crosses(s)` builds the files only; add `upload = TRUE`
+to also POST.
 
 ## 3. What to confirm on the sandbox
 

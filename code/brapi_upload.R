@@ -120,7 +120,7 @@ post_observationunits <- function(conn, crossing_block, study_dbid, germ_ids) {
 # Create the crossing project (the log of crosses).
 post_crossingproject <- function(conn, params, program_dbid) {
   body <- list(list(
-    crossingProjectName        = params$crossing_experiment_name,
+    crossingProjectName        = params$log_of_crosses_made_name,
     crossingProjectDescription = params$description,
     programDbId                = program_dbid,
     commonCropName             = "Oat"

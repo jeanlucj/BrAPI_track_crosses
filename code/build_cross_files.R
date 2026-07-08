@@ -104,21 +104,26 @@ build_cross_files <- function(cross_list, crossing_block, params) {
   artifacts
 }
 
-# Write the artifacts to output/. The field-crossing-data and derived files go
-# out as .xlsx because the T3 GUI dialogs require xls/xlsx there; the others go
-# out as .csv. The derived (F2) file is only written when present. Returns a
-# named vector of the paths actually written.
+# Write the artifacts to output/. The field-crossing-data, progenies, and
+# derived files go out as .xlsx because their T3 GUI upload dialogs require
+# xls/xlsx; new_crosses goes out as .csv. The derived (F2) file is only written
+# when present. The field-crossing-data seed column is renamed to "Number of
+# Seeds" (with spaces) on the way out, as the T3 "Upload Field Crossing" dialog
+# requires that exact header. Returns a named vector of the paths actually
+# written.
 write_cross_files <- function(artifacts, params, dir = here::here("output")) {
   dir.create(dir, showWarnings = FALSE, recursive = TRUE)
-  base <- params$crossing_experiment_name
+  base <- params$log_of_crosses_made_name
   paths <- c(
     new_crosses = file.path(dir, paste0(base, "_new_crosses.csv")),
     field_crossing_data = file.path(dir, paste0(base, "_field_crossing_data.xlsx")),
-    progenies = file.path(dir, paste0(base, "_progenies.csv"))
+    progenies = file.path(dir, paste0(base, "_progenies.xlsx"))
   )
   readr::write_csv(artifacts$new_crosses, paths["new_crosses"])
-  writexl::write_xlsx(artifacts$field_crossing_data, paths["field_crossing_data"])
-  readr::write_csv(artifacts$progenies, paths["progenies"])
+  field_out <- artifacts$field_crossing_data |>
+    dplyr::rename(`Number of Seeds` = number_of_seeds)
+  writexl::write_xlsx(field_out, paths["field_crossing_data"])
+  writexl::write_xlsx(artifacts$progenies, paths["progenies"])
   if (!is.null(artifacts$derived)) {
     paths["derived"] <- file.path(dir, paste0(base, "_F1_to_Accessions.xlsx"))
     writexl::write_xlsx(artifacts$derived, paths["derived"])

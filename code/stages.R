@@ -46,6 +46,9 @@ read_accession_list <- function(settings) {
   if (!"seedlot_name" %in% names(accessions)) {
     accessions$seedlot_name <- NA_character_
   }
+  if (!"number_of_plots" %in% names(accessions)) {
+    accessions$number_of_plots <- "1"
+  }
   peek(accessions, "accessions")
 }
 
@@ -57,7 +60,7 @@ read_accession_list <- function(settings) {
 resolve_seedlots <- function(conn, accessions, settings) {
   looked_up <- seedlots_for_accessions(conn, accessions$accession_name)
   seedlots <- accessions |>
-    select(accession_name, override = seedlot_name) |>
+    select(accession_name, override = seedlot_name, any_of("number_of_plots")) |>
     left_join(looked_up, by = "accession_name") |>
     mutate(seedlot_name = dplyr::coalesce(override, seedlot_name))
 
@@ -104,16 +107,18 @@ upload_crossing_block <- function(conn, crossing_block, settings) {
   peek(result, "upload_crossing_block")
 }
 
-# Orchestrator: run the whole crossing-block script. `upload = FALSE` is the
-# files-only path (build + write, no network). Returns every intermediate.
-run_crossing_block <- function(settings, conn = NULL, upload = TRUE) {
+# Orchestrator: run the whole crossing-block script. Default `upload = FALSE`
+# builds + writes the file only (no network); pass `upload = TRUE` to also POST
+# to T3 over BrAPI. Returns every intermediate.
+run_crossing_block <- function(settings, conn = NULL, upload = FALSE) {
   accessions <- read_accession_list(settings)
   if (upload) {
     if (is.null(conn)) conn <- connect_t3(settings$target)
     seedlots <- resolve_seedlots(conn, accessions, settings)
   } else {
     message("[files-only] Using seedlot_name from the input (no lookup).")
-    seedlots <- accessions |> select(accession_name, seedlot_name)
+    seedlots <- accessions |>
+      select(accession_name, seedlot_name, any_of("number_of_plots"))
   }
   block <- build_crossing_block(accessions |> select(accession_name),
                                 seedlots, settings)
@@ -150,13 +155,12 @@ read_cross_list <- function(settings) {
 # plot_names -> accession names). Errors if it is missing.
 read_crossing_block_file <- function(settings) {
   cb_path <- here::here("output",
-                        paste0(settings$trial_name, "_crossing_block.csv"))
+                        paste0(settings$trial_name, "_upload.xlsx"))
   if (!file.exists(cb_path)) {
     stop("Crossing-block file not found: ", cb_path,
          "\nRun run_crossing_block() (or its stages) first.", call. = FALSE)
   }
-  cb <- readr::read_csv(cb_path, show_col_types = FALSE,
-                        col_types = readr::cols(.default = "c"))
+  cb <- readxl::read_excel(cb_path, col_types = "text")
   peek(cb, "crossing_block")
 }
 
@@ -175,7 +179,7 @@ upload_crosses <- function(conn, artifacts, settings) {
   } else {
     cp_dbid <- cp$response$content$result$crossingProjectDbId %||%
       cp$response$content$result$data[[1]]$crossingProjectDbId
-    message("Created crossing project ", settings$crossing_experiment_name,
+    message("Created crossing project ", settings$log_of_crosses_made_name,
             " (", cp_dbid, ")")
   }
 
@@ -213,9 +217,10 @@ upload_crosses <- function(conn, artifacts, settings) {
        "upload_crosses")
 }
 
-# Orchestrator: run the whole crosses script. `upload = FALSE` builds + writes
-# the files only. Returns every intermediate.
-run_crosses <- function(settings, conn = NULL, upload = TRUE) {
+# Orchestrator: run the whole crosses script. Default `upload = FALSE` builds +
+# writes the files only; pass `upload = TRUE` to also POST to T3 over BrAPI.
+# Returns every intermediate.
+run_crosses <- function(settings, conn = NULL, upload = FALSE) {
   cross_list     <- read_cross_list(settings)
   crossing_block <- read_crossing_block_file(settings)
   artifacts      <- build_cross_files(cross_list, crossing_block, settings)
