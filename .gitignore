@@ -20,3 +20,7 @@ output/*.xlsx
 ## Office temp/lock files
 ~$*
 .~lock.*
+
+## Claude Code session logs
+docs/Claude_code_prompts.txt
+docs/Claude_code_questions.txt
