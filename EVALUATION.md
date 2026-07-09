@@ -45,14 +45,15 @@ Returns a tibble, one row per parent accession + seedlot, with `accession_name`,
 (added as `"1"` if absent).
 *Assumption:* row order here becomes plot order in the block.
 
-The default flow takes the seedlots straight from your input:
+By default (`get_seedlots = FALSE`) the seedlots come straight from your input,
+with no network:
 
 ```r
 seedlots <- accessions |> dplyr::select(accession_name, seedlot_name, number_of_plots)
 ```
 
-Only if you plan to `upload = TRUE` and want T3 to pick seedlots for you do you
-look them up over BrAPI instead:
+To have T3 pick each accession's seedlot for you instead (`get_seedlots = TRUE`),
+look them up over the wizard:
 
 ```r
 conn <- connect_t3(s$target)                 # login; sandbox
@@ -60,9 +61,9 @@ seedlots <- resolve_seedlots(conn, accessions, s)
 ```
 That returns a tibble keyed by `accession_name` with the chosen `seedlot_name`,
 `seedLotDbId`, and a `status` column (`ok` / `multiple` / `none`).
-*Assumptions:* one seedlot per accession, chosen by recency (`createdDate`, else a
-year embedded in the seedlot name); a `seedlot_name` you typed in the input always
-overrides the lookup. Watch for a warning listing accessions with **no** seedlot.
+*Assumptions:* one seedlot per accession, chosen by the year embedded in the
+seedlot name; a `seedlot_name` you typed in the input always overrides the
+lookup. Watch for a warning listing accessions with **no** seedlot.
 
 ```r
 block <- build_crossing_block(dplyr::select(accessions, accession_name), seedlots, s)
@@ -92,7 +93,8 @@ study_res <- upload_crossing_block(conn, block, s)    # experimental
 `FALSE`, the written `_upload.xlsx` is your GUI fallback.
 
 Or do all of the above at once: `r1 <- run_crossing_block(s)` builds the file
-only; add `upload = TRUE` to also POST. `r1` holds `accessions`, `seedlots`,
+from your input (add `get_seedlots = TRUE` to look seedlots up from T3, or
+`upload = TRUE` to also POST). `r1` holds `accessions`, `seedlots`,
 `crossing_block`, `path`, `upload`.
 
 ## 2. Crosses, stage by stage

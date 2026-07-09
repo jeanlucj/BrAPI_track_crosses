@@ -103,20 +103,36 @@ cross_unique_id,female_parent,male_parent,cross_type,number_of_seeds,num_F2_per_
   run. Leaving it out is fine when F2 counts aren't decided yet — add it and
   re-run later.
 
-Edit **`config/params.yml`** once per crossing cycle: the two experiment names,
-`season` (`W`/`S`), `year_code`, year, planting date, description, and the
-program/location constants. Every field is documented inline in that file.
+Edit [`config/params.yml`](config/params.yml) once per crossing cycle (each field
+is also documented inline in that file):
+
+| Parameter | What it is |
+|---|---|
+| `trial_name` | Name of the crossing-block experiment (the greenhouse planting of the parents). |
+| `log_of_crosses_made_name` | Name of the crossing experiment — the log of crosses made. |
+| `season` | `W` (winter) or `S` (spring); used in cross ids `ARSNY{YY}{season}{CCC}`. |
+| `year_code` | Two-digit year the cross is harvested/processed (planted fall `YY` → use `YY+1`). |
+| `breeding_program`, `location` | The T3 breeding program and location the records belong to. |
+| `year` | Trial/experiment year. |
+| `description` | Free-text description written into the trial. |
+| `planting_date` | Crossing-block planting date; keep it quoted `YYYY-MM-DD`. |
+| `num_seed_per_plot` | Seeds sown per pot in the crossing block. |
+| `design_type`, `trial_type`, `trial_stock_type` | Fixed crossing-block settings; rarely changed. |
+
+Run/evaluate mode and the sandbox-vs-production target are **not** here — they are
+passed to `load_settings(mode=, target=)`.
 
 ## Running (from the RStudio console)
 
 Source the bootstrap once, then run the two orchestrators in order. By default
-they only build the files in `output/` (no network):
+they are fully offline — they build the files in `output/` (using the
+`seedlot_name` column from your input) for you to upload by hand:
 
 ```r
 source(here::here("code", "settings.R"))
 s <- load_settings("run")                 # or "evaluate" to step through
 
-run_crossing_block(s)                      # builds output/{trial_name}_upload.xlsx
+run_crossing_block(s)                      # builds {trial_name}_upload.xlsx
 run_crosses(s)                             # builds the crosses/F1/F2 files
 ```
 
@@ -128,12 +144,15 @@ afterwards: `r1 <- run_crossing_block(s)` then `r1$crossing_block`,
 
 Common variations:
 
+- **Look up seedlots from T3** (instead of typing them in the input) — pass
+  `get_seedlots = TRUE`: `run_crossing_block(s, get_seedlots = TRUE)`. This
+  queries T3 for each accession's most recent seedlot (a login is needed).
 - **Upload over BrAPI instead of by hand** (experimental) — pass `upload = TRUE`:
-  `run_crossing_block(s, upload = TRUE)`. This looks up seedlots and POSTs to T3;
-  the `output/` files are still written as a fallback.
+  `run_crossing_block(s, upload = TRUE)`. This POSTs to T3; the `output/` files
+  are still written as a fallback.
 - **Target production** — set it when loading settings:
-  `s <- load_settings("run", target = "production")` (defaults to `sandbox`; only
-  relevant with `upload = TRUE`).
+  `s <- load_settings("run", target = "production")` (defaults to `sandbox`;
+  applies to both the seedlot lookup and any BrAPI upload).
 - **Evaluate vs. run mode** — `load_settings("evaluate")` steps you into each
   stage with the debugger and prints a `peek()` summary after each; `"run"` goes
   straight through, silently. Flip mid-session with `set_mode("run")` /

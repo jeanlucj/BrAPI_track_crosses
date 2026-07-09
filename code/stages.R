@@ -107,16 +107,22 @@ upload_crossing_block <- function(conn, crossing_block, settings) {
   peek(result, "upload_crossing_block")
 }
 
-# Orchestrator: run the whole crossing-block script. Default `upload = FALSE`
-# builds + writes the file only (no network); pass `upload = TRUE` to also POST
-# to T3 over BrAPI. Returns every intermediate.
-run_crossing_block <- function(settings, conn = NULL, upload = FALSE) {
+# Orchestrator: run the whole crossing-block script.
+#   get_seedlots (default FALSE) : if TRUE, look up each accession's seedlot from
+#       T3 via resolve_seedlots() (needs a connection). FALSE (default) uses the
+#       seedlot_name column from the input file, with no network.
+#   upload (default FALSE) : also POST the crossing block to T3 over BrAPI.
+# A connection is opened only if get_seedlots or upload is TRUE.
+run_crossing_block <- function(settings, conn = NULL,
+                               get_seedlots = FALSE, upload = FALSE) {
   accessions <- read_accession_list(settings)
-  if (upload) {
-    if (is.null(conn)) conn <- connect_t3(settings$target)
+  if ((get_seedlots || upload) && is.null(conn)) {
+    conn <- connect_t3(settings$target)
+  }
+  if (get_seedlots) {
     seedlots <- resolve_seedlots(conn, accessions, settings)
   } else {
-    message("[files-only] Using seedlot_name from the input (no lookup).")
+    message("[no seedlot lookup] Using seedlot_name from the input.")
     seedlots <- accessions |>
       select(accession_name, seedlot_name, any_of("number_of_plots"))
   }
