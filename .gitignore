@@ -13,6 +13,10 @@ analysis/site_libs
 ## Credentials — never commit
 .Renviron
 
+## Data files to create the upload files
+data/accession_list.csv
+data/cross_list.csv
+
 ## Generated upload files
 output/*.csv
 output/*.xlsx
