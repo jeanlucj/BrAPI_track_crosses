@@ -4,7 +4,7 @@ Scripts to record Jannink Lab's crossing pipeline in **T3/Oat** (it can also be 
 
 Edit a [yaml configuration file](config/params.yml) and run scripts **from the RStudio console**. Two scripts:
 
-1.  **`run_crossing_block(settings)`** — uses `data/accession_list.csv` (see below) to build the trial upload file for the crossing-block trial.\
+1.  **`run_crossing_block(settings)`** — uses `data/accession_list.csv` (see below) to build the trial upload file for the crossing-block trial.
 
 2.  **`run_crosses(settings)`** — once you have made some crosses and have a log of them in `data/cross_list.csv` use that to build upload files for the crosses, their seed counts, the F1 progenies from them, and to create F2 derived-accessions from each F1 progeny.
 
@@ -20,7 +20,7 @@ See **`DESIGN.md`** for the architecture and **`EVALUATION.md`** for a step-by-s
 
 - R with the packages: `tidyverse`, `here`, `yaml`, `readr`, `writexl`, `readxl`, `testthat`, and the `BrAPI` package (which ships the predefined `T3/Oat Sandbox` and `T3/Oat` connections).
 - A T3/Oat account (the same login for the sandbox and production).
-- If you want to use BrAPI for some functions, create a `.Renviron` file in the project root (it is gitignored). Use **either** a username/password **or** a token:\
+- If you want to use BrAPI for some functions, create a `.Renviron` file in the project root (it is gitignored). Use **either** a username/password **or** a token:
 
 ```         
 T3_USERNAME=your_username
@@ -35,7 +35,8 @@ If neither is set, `connect_t3()` falls back to an **interactive login prompt**.
 
 We will often be working with accessions that are either or both heterogeneous or heterozygous. Thus, we want to track as specifically as possible the individuals that are used for crossing. That is why we want both accessions and seedlots in the accessions_list.csv file. The seedlots give more specificity. Two possibilities:
 
-1.  You ran an experiment with a bulk, heterogeneous accession. We will have, for example, plots planted with F2:4 seed. The assumption is that there is no systematic genetic differentiation between seedlots of the accession. For example, if there were two reps of the accession, so two plots and two seedlots, there is no real difference between the seedlots. Choose one arbitrarily. The seedlots may exist already. Otherwise use T3 to make seedlots out of the experiment, with each plot becoming a seedlot.\
+1.  You ran an experiment with a bulk, heterogeneous accession. We will have, for example, plots planted with F2:4 seed. The assumption is that there is no systematic genetic differentiation between seedlots of the accession. For example, if there were two reps of the accession, so two plots and two seedlots, there is no real difference between the seedlots. Choose one arbitrarily. The seedlots may exist already. Otherwise use T3 to make seedlots out of the experiment, with each plot becoming a seedlot.
+
 2.  You ran an experiment where accessions were represented by single plants and you are using seed from a single plant as crossing parents. For example, you did a freezing tolerance experiment on single plants. You want to make crosses among plants that survived. Now there is a systematic difference between two different plants of the accession, so you want to capture them separately. You have "plots" from the experiment (each plant was a plot), but crosses have to be made between accessions. To prepare for making crosses, you will have to do two things: Make accessions out of the plots of the experiment. These new accessions are selections from the accessions that went into the experiment. Name the new accessions accordingly (see the nomenclature section). Make seedlots out of the plots of the experiment. Then you will use those two to create the accessions_list.csv file. The two are redundant but it fits easily within the framework so let's not worry about redundancy.
 
 Regardless of 1 or 2, when you plant pots in the crossing block experiment coming from an accession, the plant in one pot is different genetically from the plant in another pot, because of accession heterogeneity. Therefore, crosses will be tracked by plot within the crossing block, where each pot is designated as a plot. So if you plan on planting 10 pots of the accession for crossing, there will be 10 plots and crosses will be tracked by parental pot ≡ plot.
@@ -107,9 +108,7 @@ run_crossing_block(s)                      # builds {trial_name}_upload.xlsx
 run_crosses(s)                             # builds the crosses/F1/F2 files
 ```
 
-Then upload the files by hand — see [Uploading to T3](#uploading-to-t3-manual-via-the-gui).
-
-Each script returns a list of every intermediate, so capture it to inspect afterwards: `r1 <- run_crossing_block(s)` then `r1$crossing_block`, `r1$seedlots`, etc.
+Then upload the files by hand — see **Uploading to T3**.
 
 Common variations:
 
@@ -135,7 +134,7 @@ Written to `output/` (gitignored), named from `config/params.yml`:
 
 All files are `.xlsx` except the new-crosses file (`.csv`), because their T3 upload dialogs require xls/xlsx. In the crossing-block file, `planting_date` is written as a text cell so Excel keeps it as `YYYY-MM-DD` (no `6/29/26` mutation).
 
-## Uploading to T3 (manual, via the GUI) {#uploading-to-t3-manual-via-the-gui}
+## Uploading to T3 (manual, via the GUI)
 
 After building the files, upload them through the T3 web interface in this order. These steps mirror `docs/SOP – Accessions to Plants to Accessions.pdf`; the `{...}` names come from `config/params.yml`. URLs below use production (`oat.triticeaetoolbox.org`); swap in `oat-sandbox.triticeaetoolbox.org` to practice first.
 
